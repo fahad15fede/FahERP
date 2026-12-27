@@ -210,6 +210,26 @@ quickstart-image: quickstart-secrets ## Start quickstart from the published imag
 	$(DOCKER_COMPOSE) $(QUICKSTART_IMAGE_FILES) up -d
 	@echo "  OpenBusinessERP: http://localhost:8080"
 
+# FahERP copies built by GitHub Actions. Each has its own database and port, and
+# both can run at once: test (develop) on 8081, live (main) on 8080.
+FAHERP_IMAGE ?= ghcr.io/fahad15fede/faherp
+FAHERP_TEST = OE_IMAGE=$(FAHERP_IMAGE) OE_IMAGE_TAG=test OE_PORT=8081 OE_ALLOWED_ORIGINS=http://localhost:8081 $(DOCKER_COMPOSE) -p faherp-test $(QUICKSTART_IMAGE_FILES)
+FAHERP_LIVE = OE_IMAGE=$(FAHERP_IMAGE) OE_IMAGE_TAG=latest OE_PORT=8080 $(DOCKER_COMPOSE) -p faherp-live $(QUICKSTART_IMAGE_FILES)
+
+faherp-test: quickstart-secrets ## Update and start the develop build on port 8081
+	$(FAHERP_TEST) pull app
+	$(FAHERP_TEST) up -d --no-build
+	@echo "  FahERP test: http://localhost:8081"
+
+faherp-live: quickstart-secrets ## Update and start the main build on port 8080
+	$(FAHERP_LIVE) pull app
+	$(FAHERP_LIVE) up -d --no-build
+	@echo "  FahERP live: http://localhost:8080"
+
+faherp-stop: ## Stop both FahERP copies (data is kept)
+	$(FAHERP_TEST) stop
+	$(FAHERP_LIVE) stop
+
 quickstart-image-down: ## Stop the published-image quickstart
 	$(DOCKER_COMPOSE) $(QUICKSTART_IMAGE_FILES) down
 
